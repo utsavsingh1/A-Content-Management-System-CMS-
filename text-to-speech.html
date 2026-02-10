@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Text to Speech Converter</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        h1 {
+            text-align: center;
+            color: #667eea;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+        }
+        .input-section {
+            background: #f8f9fa;
+            padding: 25px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+        }
+        textarea {
+            width: 100%;
+            min-height: 150px;
+            padding: 15px;
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            font-size: 16px;
+            resize: vertical;
+        }
+        textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        .controls {
+            display: flex;
+            gap: 15px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+        select {
+            flex: 1;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 16px;
+        }
+        .btn {
+            padding: 12px 30px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .btn-speak {
+            background: #28a745;
+            color: white;
+        }
+        .btn-speak:hover {
+            background: #218838;
+        }
+        .btn-pause {
+            background: #ffc107;
+            color: #333;
+        }
+        .btn-stop {
+            background: #dc3545;
+            color: white;
+        }
+        .btn-save {
+            background: #667eea;
+            color: white;
+        }
+        .history-section {
+            margin-top: 30px;
+        }
+        .history-section h2 {
+            color: #333;
+            margin-bottom: 20px;
+        }
+        .history-item {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            border-left: 4px solid #667eea;
+        }
+        .history-item p {
+            color: #666;
+            margin-bottom: 10px;
+        }
+        .history-actions {
+            display: flex;
+            gap: 10px;
+        }
+        .history-actions button {
+            padding: 8px 15px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .btn-play {
+            background: #28a745;
+            color: white;
+        }
+        .btn-delete {
+            background: #dc3545;
+            color: white;
+        }
+        .timestamp {
+            font-size: 12px;
+            color: #999;
+            margin-top: 5px;
+        }
+        .no-history {
+            text-align: center;
+            color: #999;
+            padding: 30px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔊 Text to Speech Converter</h1>
+        
+        <div class="input-section">
+            <textarea id="textInput" placeholder="Enter text here to convert to speech..."></textarea>
+            
+            <div class="controls">
+                <select id="voiceSelect"></select>
+                <button class="btn btn-speak" onclick="speakText()">🎤 Speak</button>
+                <button class="btn btn-pause" onclick="pauseResume()">⏸️ Pause</button>
+                <button class="btn btn-stop" onclick="stopSpeech()">⏹️ Stop</button>
+                <button class="btn btn-save" onclick="saveToHistory()">💾 Save</button>
+            </div>
+        </div>
+
+        <div class="history-section">
+            <h2>📚 Saved History</h2>
+            <div id="historyList"></div>
+        </div>
+    </div>
+
+    <script>
+        let synth = window.speechSynthesis;
+        let voices = [];
+        let currentUtterance = null;
+        let isPaused = false;
+        let history = JSON.parse(localStorage.getItem('ttsHistory')) || [];
+
+        function loadVoices() {
+            voices = synth.getVoices();
+            const voiceSelect = document.getElementById('voiceSelect');
+            voiceSelect.innerHTML = '';
+            
+            voices.forEach((voice, index) => {
+                const option = document.createElement('option');
+                option.value = index;
+                option.textContent = `${voice.name} (${voice.lang})`;
+                voiceSelect.appendChild(option);
+            });
+        }
+
+        synth.onvoiceschanged = loadVoices;
+        loadVoices();
+
+        function speakText() {
+            const text = document.getElementById('textInput').value;
+            if (!text) {
+                alert('Please enter some text!');
+                return;
+            }
+
+            if (synth.speaking) {
+                synth.cancel();
+            }
+
+            currentUtterance = new SpeechSynthesisUtterance(text);
+            const selectedVoice = document.getElementById('voiceSelect').value;
+            currentUtterance.voice = voices[selectedVoice];
+            currentUtterance.rate = 1;
+            currentUtterance.pitch = 1;
+            
+            synth.speak(currentUtterance);
+            isPaused = false;
+        }
+
+        function pauseResume() {
+            if (synth.speaking) {
+                if (isPaused) {
+                    synth.resume();
+                    isPaused = false;
+                } else {
+                    synth.pause();
+                    isPaused = true;
+                }
+            }
+        }
+
+        function stopSpeech() {
+            synth.cancel();
+            isPaused = false;
+        }
+
+        function saveToHistory() {
+            const text = document.getElementById('textInput').value;
+            if (!text) {
+                alert('Please enter some text to save!');
+                return;
+            }
+
+            const item = {
+                id: Date.now(),
+                text: text,
+                voice: voices[document.getElementById('voiceSelect').value].name,
+                timestamp: new Date().toLocaleString()
+            };
+
+            history.unshift(item);
+            localStorage.setItem('ttsHistory', JSON.stringify(history));
+            displayHistory();
+            alert('Saved to history!');
+        }
+
+        function playFromHistory(id) {
+            const item = history.find(h => h.id === id);
+            if (item) {
+                document.getElementById('textInput').value = item.text;
+                speakText();
+            }
+        }
+
+        function deleteFromHistory(id) {
+            if (confirm('Delete this item?')) {
+                history = history.filter(h => h.id !== id);
+                localStorage.setItem('ttsHistory', JSON.stringify(history));
+                displayHistory();
+            }
+        }
+
+        function displayHistory() {
+            const historyList = document.getElementById('historyList');
+            
+            if (history.length === 0) {
+                historyList.innerHTML = '<div class="no-history">No saved history yet. Save some text to see it here!</div>';
+                return;
+            }
+
+            historyList.innerHTML = '';
+            history.forEach(item => {
+                const div = document.createElement('div');
+                div.className = 'history-item';
+                div.innerHTML = `
+                    <p><strong>${item.text.substring(0, 100)}${item.text.length > 100 ? '...' : ''}</strong></p>
+                    <p>Voice: ${item.voice}</p>
+                    <div class="timestamp">📅 ${item.timestamp}</div>
+                    <div class="history-actions">
+                        <button class="btn-play" onclick="playFromHistory(${item.id})">▶️ Play</button>
+                        <button class="btn-delete" onclick="deleteFromHistory(${item.id})">🗑️ Delete</button>
+                    </div>
+                `;
+                historyList.appendChild(div);
+            });
+        }
+
+        displayHistory();
+    </script>
+</body>
+</html>

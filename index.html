@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Your Content by Utsav </title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <h1>Content by Utsav </h1>
+        <button class="btn" onclick="showAddForm()">Add New Content</button>
+        
+        <div id="addForm" style="display:none;">
+            <h2>Add Content</h2>
+            <form onsubmit="addContent(event)">
+                <input type="text" id="title" placeholder="Title" required>
+                <textarea id="description" placeholder="Description" required></textarea>
+                <input type="file" id="image" accept="image/*">
+                <button type="submit">Add Content</button>
+                <button type="button" class="btn-secondary" onclick="hideAddForm()">Cancel</button>
+            </form>
+        </div>
+
+        <div id="editForm" style="display:none;">
+            <h2>Edit Content</h2>
+            <form onsubmit="updateContent(event)">
+                <input type="hidden" id="editId">
+                <input type="text" id="editTitle" placeholder="Title" required>
+                <textarea id="editDescription" placeholder="Description" required></textarea>
+                <img id="editImagePreview" style="max-width:200px;display:none;">
+                <input type="file" id="editImage" accept="image/*">
+                <button type="submit">Update Content</button>
+                <button type="button" class="btn-secondary" onclick="hideEditForm()">Cancel</button>
+            </form>
+        </div>
+
+        <div class="content-grid" id="contentGrid"></div>
+    </div>
+
+    <script>
+        let contents = JSON.parse(localStorage.getItem('contents')) || [];
+
+        function showAddForm() {
+            document.getElementById('addForm').style.display = 'block';
+        }
+
+        function hideAddForm() {
+            document.getElementById('addForm').style.display = 'none';
+            document.getElementById('title').value = '';
+            document.getElementById('description').value = '';
+            document.getElementById('image').value = '';
+        }
+
+        function showEditForm() {
+            document.getElementById('editForm').style.display = 'block';
+        }
+
+        function hideEditForm() {
+            document.getElementById('editForm').style.display = 'none';
+        }
+
+        function addContent(e) {
+            e.preventDefault();
+            const title = document.getElementById('title').value;
+            const description = document.getElementById('description').value;
+            const imageFile = document.getElementById('image').files[0];
+
+            if (imageFile) {
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    saveContent(title, description, event.target.result);
+                };
+                reader.readAsDataURL(imageFile);
+            } else {
+                saveContent(title, description, '');
+            }
+        }
+
+        function saveContent(title, description, image) {
+            const content = {
+                id: Date.now(),
+                title: title,
+                description: description,
+                image: image,
+                created: new Date().toLocaleString()
+            };
+            contents.unshift(content);
+            localStorage.setItem('contents', JSON.stringify(contents));
+            hideAddForm();
+            displayContents();
+        }
+
+        function editContent(id) {
+            const content = contents.find(c => c.id === id);
+            document.getElementById('editId').value = content.id;
+            document.getElementById('editTitle').value = content.title;
+            document.getElementById('editDescription').value = content.description;
+            if (content.image) {
+                document.getElementById('editImagePreview').src = content.image;
+                document.getElementById('editImagePreview').style.display = 'block';
+            }
+            showEditForm();
+        }
+
+        function updateContent(e) {
+            e.preventDefault();
+            const id = parseInt(document.getElementById('editId').value);
+            const title = document.getElementById('editTitle').value;
+            const description = document.getElementById('editDescription').value;
+            const imageFile = document.getElementById('editImage').files[0];
+
+            const index = contents.findIndex(c => c.id === id);
+            
+            if (imageFile) {
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    contents[index].title = title;
+                    contents[index].description = description;
+                    contents[index].image = event.target.result;
+                    localStorage.setItem('contents', JSON.stringify(contents));
+                    hideEditForm();
+                    displayContents();
+                };
+                reader.readAsDataURL(imageFile);
+            } else {
+                contents[index].title = title;
+                contents[index].description = description;
+                localStorage.setItem('contents', JSON.stringify(contents));
+                hideEditForm();
+                displayContents();
+            }
+        }
+
+        function deleteContent(id) {
+            if (confirm('Delete this content?')) {
+                contents = contents.filter(c => c.id !== id);
+                localStorage.setItem('contents', JSON.stringify(contents));
+                displayContents();
+            }
+        }
+
+        function displayContents() {
+            const grid = document.getElementById('contentGrid');
+            grid.innerHTML = '';
+            
+            contents.forEach(content => {
+                const card = document.createElement('div');
+                card.className = 'content-card';
+                card.innerHTML = `
+                    ${content.image ? `<img src="${content.image}" alt="${content.title}">` : ''}
+                    <h3>${content.title}</h3>
+                    <p>${content.description}</p>
+                    <div class="actions">
+                        <a href="#" onclick="editContent(${content.id}); return false;">Edit</a>
+                        <a href="#" onclick="deleteContent(${content.id}); return false;">Delete</a>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        displayContents();
+    </script>
+</body>
+</html>

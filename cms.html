@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Content Management System</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #ea66af 0%, #52a24b 100%);
+            padding: 20px;
+            min-height: 100vh;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: #ffffff;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px #0000004d;
+        }
+        h1 {
+            color: #667eea;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        .btn {
+            padding: 12px 25px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-bottom: 20px;
+        }
+        .btn:hover {
+            background: #5568d3;
+        }
+        .btn-secondary {
+            background: #6c757d;
+            margin-left: 10px;
+        }
+        .form-section {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+        }
+        form {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        input[type="text"], textarea {
+            padding: 12px;
+            border: 2px solid #dddddd;
+            border-radius: 8px;
+            font-size: 16px;
+        }
+        input[type="text"]:focus, textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        textarea {
+            min-height: 120px;
+            resize: vertical;
+        }
+        input[type="file"] {
+            padding: 10px;
+        }
+        .content-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 25px;
+            margin-top: 20px;
+        }
+        .content-card {
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            padding: 0;
+            background: white;
+            overflow: hidden;
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+        .content-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.15);
+        }
+        .content-card img {
+            width: 100%;
+            height: 200px;
+            object-fit: cover;
+        }
+        .card-content {
+            padding: 15px;
+        }
+        .content-card h3 {
+            color: #333;
+            margin-bottom: 10px;
+        }
+        .content-card p {
+            color: #666;
+            margin-bottom: 15px;
+            line-height: 1.5;
+        }
+        .actions {
+            display: flex;
+            gap: 10px;
+        }
+        .actions a {
+            flex: 1;
+            padding: 8px;
+            text-align: center;
+            color: white;
+            text-decoration: none;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+        .edit-btn {
+            background: #28a745;
+        }
+        .delete-btn {
+            background: #dc3545;
+        }
+        .no-content {
+            text-align: center;
+            padding: 50px;
+            color: #999;
+            font-size: 18px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📝 Content By Utsav</h1>
+        
+        <button class="btn" onclick="toggleForm()">➕ Add New Content</button>
+        
+        <div id="formSection" class="form-section" style="display:none;">
+            <h2 id="formTitle">Add New Content</h2>
+            <form onsubmit="saveContent(event)">
+                <input type="hidden" id="contentId">
+                <input type="text" id="title" placeholder="Enter Title" required>
+                <textarea id="description" placeholder="Enter Description" required></textarea>
+                <input type="file" id="image" accept="image/*">
+                <img id="imagePreview" style="max-width:200px;display:none;border-radius:8px;">
+                <div>
+                    <button type="submit" class="btn">💾 Save</button>
+                    <button type="button" class="btn btn-secondary" onclick="cancelForm()">❌ Cancel</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="content-grid" id="contentGrid"></div>
+    </div>
+
+    <script>
+        let contents = JSON.parse(localStorage.getItem('cmsContents')) || [];
+        let editMode = false;
+
+        function toggleForm() {
+            document.getElementById('formSection').style.display = 'block';
+            document.getElementById('formTitle').textContent = 'Add New Content';
+            editMode = false;
+        }
+
+        function cancelForm() {
+            document.getElementById('formSection').style.display = 'none';
+            document.getElementById('title').value = '';
+            document.getElementById('description').value = '';
+            document.getElementById('image').value = '';
+            document.getElementById('contentId').value = '';
+            document.getElementById('imagePreview').style.display = 'none';
+            editMode = false;
+        }
+
+        function saveContent(e) {
+            e.preventDefault();
+            const title = document.getElementById('title').value;
+            const description = document.getElementById('description').value;
+            const imageFile = document.getElementById('image').files[0];
+            const contentId = document.getElementById('contentId').value;
+
+            if (imageFile) {
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    if (editMode && contentId) {
+                        updateExisting(contentId, title, description, event.target.result);
+                    } else {
+                        addNew(title, description, event.target.result);
+                    }
+                };
+                reader.readAsDataURL(imageFile);
+            } else {
+                if (editMode && contentId) {
+                    const existing = contents.find(c => c.id == contentId);
+                    updateExisting(contentId, title, description, existing.image);
+                } else {
+                    addNew(title, description, '');
+                }
+            }
+        }
+
+        function addNew(title, description, image) {
+            const content = {
+                id: Date.now(),
+                title: title,
+                description: description,
+                image: image,
+                date: new Date().toLocaleDateString()
+            };
+            contents.unshift(content);
+            localStorage.setItem('cmsContents', JSON.stringify(contents));
+            cancelForm();
+            displayContents();
+        }
+
+        function updateExisting(id, title, description, image) {
+            const index = contents.findIndex(c => c.id == id);
+            contents[index].title = title;
+            contents[index].description = description;
+            contents[index].image = image;
+            localStorage.setItem('cmsContents', JSON.stringify(contents));
+            cancelForm();
+            displayContents();
+        }
+
+        function editContent(id) {
+            const content = contents.find(c => c.id == id);
+            document.getElementById('formSection').style.display = 'block';
+            document.getElementById('formTitle').textContent = 'Edit Content';
+            document.getElementById('contentId').value = content.id;
+            document.getElementById('title').value = content.title;
+            document.getElementById('description').value = content.description;
+            if (content.image) {
+                document.getElementById('imagePreview').src = content.image;
+                document.getElementById('imagePreview').style.display = 'block';
+            }
+            editMode = true;
+        }
+
+        function deleteContent(id) {
+            if (confirm('Are you sure you want to delete this content?')) {
+                contents = contents.filter(c => c.id !== id);
+                localStorage.setItem('cmsContents', JSON.stringify(contents));
+                displayContents();
+            }
+        }
+
+        function displayContents() {
+            const grid = document.getElementById('contentGrid');
+            
+            if (contents.length === 0) {
+                grid.innerHTML = '<div class="no-content">No content available. Click "Add New Content" to get started!</div>';
+                return;
+            }
+            
+            grid.innerHTML = '';
+            contents.forEach(content => {
+                const card = document.createElement('div');
+                card.className = 'content-card';
+                card.innerHTML = `
+                    ${content.image ? `<img src="${content.image}" alt="${content.title}">` : ''}
+                    <div class="card-content">
+                        <h3>${content.title}</h3>
+                        <p>${content.description}</p>
+                        <small style="color:#999;">📅 ${content.date}</small>
+                        <div class="actions" style="margin-top:10px;">
+                            <a href="#" class="edit-btn" onclick="editContent(${content.id}); return false;">✏️ Edit</a>
+                            <a href="#" class="delete-btn" onclick="deleteContent(${content.id}); return false;">🗑️ Delete</a>
+                        </div>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        displayContents();
+    </script>
+</body>
+</html>
